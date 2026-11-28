@@ -1,0 +1,45 @@
+automate.py 1.0 — rapport de verification
+table      : automate.json  (automate « vehicule »)
+somme      : 1EF12764  (empreinte de la table; reprise dans le code genere)
+etats      : 7 (7 accessibles) — initial : INIT
+entrees    : 11, par priorite decroissante : ESTOP, DEFAUT, THERMIQUE, OBSTACLE, FEU, FIN, ACQUIT, ARRET_USER, DEMARRER_MANUEL, DEMARRER_AUTONOME, INIT_OK
+sorties    : moteur, regulation, del_rouge, clignote, son_continu, del_r3, code
+couples    : 77 (etat accessible, entree) explores; 23 transitions ecrites
+
+TABLE DE TRANSITIONS (ligne = etat, colonne = entree; « . » = rester; « ? » = absente)
+                  ESTOP           DEFAUT          THERMIQUE       OBSTACLE        FEU             FIN             ACQUIT          ARRET_USER      DEMARRER_MANUEL DEMARRER_AUTONOME INIT_OK        
+  INIT            ARRET_URGENCE   DEFAUT          .               .               .               .               .               .               .               .                 PRET
+  PRET            ARRET_URGENCE   DEFAUT          .               .               .               .               .               .               MANUEL          AUTONOME          .
+  MANUEL          ARRET_URGENCE   DEFAUT          ARRET_EVENEMENT ARRET_EVENEMENT .               .               .               PRET            .               .                 .
+  AUTONOME        ARRET_URGENCE   DEFAUT          ARRET_EVENEMENT ARRET_EVENEMENT ARRET_EVENEMENT PRET            .               PRET            .               .                 .
+  ARRET_EVENEMENT ARRET_URGENCE   DEFAUT          .               .               .               .               PRET            .               .               .                 .
+  ARRET_URGENCE   .               .               .               .               .               .               PRET            .               .               .                 .
+  DEFAUT          ARRET_URGENCE   .               .               .               .               .               PRET            .               .               .                 .
+
+SORTIES PAR ETAT
+  INIT            moteur=0  regulation=0  del_rouge=1  clignote=0  son_continu=0  del_r3=0  code=0
+  PRET            moteur=0  regulation=0  del_rouge=1  clignote=0  son_continu=0  del_r3=0  code=1
+  MANUEL          moteur=1  regulation=0  del_rouge=0  clignote=0  son_continu=0  del_r3=0  code=2
+  AUTONOME        moteur=1  regulation=1  del_rouge=0  clignote=0  son_continu=0  del_r3=0  code=3
+  ARRET_EVENEMENT moteur=0  regulation=0  del_rouge=1  clignote=1  son_continu=0  del_r3=0  code=4
+  ARRET_URGENCE   moteur=0  regulation=0  del_rouge=1  clignote=1  son_continu=1  del_r3=0  code=5
+  DEFAUT          moteur=0  regulation=0  del_rouge=1  clignote=1  son_continu=0  del_r3=1  code=6
+
+CONTROLES
+  determinisme : OK
+  completude   : OK
+  invariant  1 (sortie) : OK     I1 (impose) moteur non autorise dans les etats d'arret et de defaut
+  invariant  2 (interdit) : OK     I2 (impose) aucune reprise sans passer par PRET apres acquittement
+  invariant  3 (toujours) : OK     I3 (impose) E-Stop mene a ARRET_URGENCE depuis tous les etats
+  invariant  4 (interdit) : OK     I4 (impose) changement de sens et de mode seulement par PRET : MANUEL -/-> AUTONOME
+  invariant  5 (interdit) : OK     I5 (impose) changement de sens et de mode seulement par PRET : AUTONOME -/-> MANUEL
+  invariant  6 (toujours) : OK     I6 (equipe) un defaut mene toujours a DEFAUT, sauf en ARRET_URGENCE (plus prioritaire)
+  invariant  7 (toujours) : OK     I7 (equipe) un acquittement accepte ramene toujours a PRET depuis un arret ou un defaut
+  invariant  8 (sortie) : OK     I8 (equipe) son continu implique moteur non autorise
+  invariant  9 (sortie) : OK     I9 (equipe) regulation seulement quand le moteur est autorise
+  invariant 10 (retour) : OK     I10 (equipe) aucun etat piege : PRET reste atteignable
+  invariant 11 (accessible) : OK     I11 (equipe) tous les etats sont accessibles depuis INIT
+
+RESULTAT : OK — 0 erreur(s), 0 avis
+Portee : la verification porte sur ce modele fini. Elle ne prouve ni le materiel, ni les
+delais reels, ni la traduction des evenements en entrees (fsm.c), qui relevent des essais.

@@ -1,0 +1,13 @@
+0 - -> INIT moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=0
+1 DEFAUT -> DEFAUT moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=0 del_r3=1 code=6
+2 OBSTACLE -> DEFAUT moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=0 del_r3=1 code=6
+3 ACQUIT -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1
+4 DEMARRER_MANUEL -> MANUEL moteur=1 regulation=0 del_rouge=0 clignote=0 son_continu=0 del_r3=0 code=2
+5 ESTOP -> ARRET_URGENCE moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=1 del_r3=0 code=5
+6 DEFAUT -> ARRET_URGENCE moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=1 del_r3=0 code=5
+7 DEMARRER_MANUEL -> ARRET_URGENCE moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=1 del_r3=0 code=5
+8 ACQUIT -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1
+9 DEMARRER_AUTONOME -> AUTONOME moteur=1 regulation=1 del_rouge=0 clignote=0 son_continu=0 del_r3=0 code=3
+10 DEFAUT -> DEFAUT moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=0 del_r3=1 code=6
+11 ESTOP -> ARRET_URGENCE moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=1 del_r3=0 code=5
+12 ACQUIT -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1

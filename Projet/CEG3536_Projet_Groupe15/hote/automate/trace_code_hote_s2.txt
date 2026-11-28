@@ -1,0 +1,11 @@
+0 - -> INIT moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=0
+1 INIT_OK -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1
+2 DEMARRER_AUTONOME -> AUTONOME moteur=1 regulation=1 del_rouge=0 clignote=0 son_continu=0 del_r3=0 code=3
+3 FEU -> ARRET_EVENEMENT moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=0 del_r3=0 code=4
+4 OBSTACLE -> ARRET_EVENEMENT moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=0 del_r3=0 code=4
+5 THERMIQUE -> ARRET_EVENEMENT moteur=0 regulation=0 del_rouge=1 clignote=1 son_continu=0 del_r3=0 code=4
+6 ACQUIT -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1
+7 DEMARRER_AUTONOME -> AUTONOME moteur=1 regulation=1 del_rouge=0 clignote=0 son_continu=0 del_r3=0 code=3
+8 FIN -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1
+9 DEMARRER_AUTONOME -> AUTONOME moteur=1 regulation=1 del_rouge=0 clignote=0 son_continu=0 del_r3=0 code=3
+10 ARRET_USER -> PRET moteur=0 regulation=0 del_rouge=1 clignote=0 son_continu=0 del_r3=0 code=1

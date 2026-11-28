@@ -1,0 +1,11 @@
+# Sequence 2 (Groupe 15) : mode AUTONOME, feu rouge, priorites, fin de trajet
+INIT_OK            # INIT -> PRET
+DEMARRER_AUTONOME  # PRET -> AUTONOME (Next/Back puis User)
+FEU                # AUTONOME -> ARRET_EVENEMENT (SW1)
+OBSTACLE           # reste en ARRET_EVENEMENT (cause plus prioritaire, variable de fsm.c)
+THERMIQUE          # reste en ARRET_EVENEMENT
+ACQUIT             # causes disparues puis Fn -> PRET
+DEMARRER_AUTONOME  # PRET -> AUTONOME (reprise a la position atteinte)
+FIN                # fin du trajet -> PRET, sans acquittement (E16)
+DEMARRER_AUTONOME  # nouveau depart
+ARRET_USER         # AUTONOME -> PRET

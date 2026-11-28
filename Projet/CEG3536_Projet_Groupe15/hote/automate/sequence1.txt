@@ -1,0 +1,10 @@
+# Sequence 1 (Groupe 15) : mode MANUEL, obstacle PIR, acquittement refuse puis accepte
+INIT_OK            # INIT -> PRET (ressources conformes, E22)
+DEMARRER_MANUEL    # PRET -> MANUEL (User, mode MANUEL)
+FEU                # sans effet en MANUEL (SW1 ignore)
+OBSTACLE           # MANUEL -> ARRET_EVENEMENT (PIR, E6)
+DEMARRER_MANUEL    # User ignore : aucune reprise sans acquittement
+ARRET_USER         # sans effet en ARRET_EVENEMENT
+ACQUIT             # Fn accepte (signal PIR retombe) -> PRET
+DEMARRER_MANUEL    # PRET -> MANUEL
+ARRET_USER         # MANUEL -> PRET

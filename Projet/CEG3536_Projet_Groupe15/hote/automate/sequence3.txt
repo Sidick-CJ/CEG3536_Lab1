@@ -1,0 +1,13 @@
+# Sequence 3 (Groupe 15) : E-Stop prioritaire, defauts, demarrage en defaut
+DEFAUT             # INIT -> DEFAUT (ressource manquante au demarrage, E22)
+OBSTACLE           # sans effet en DEFAUT
+ACQUIT             # defaut disparu puis Fn -> PRET
+DEMARRER_MANUEL    # PRET -> MANUEL
+ESTOP              # MANUEL -> ARRET_URGENCE (E-Stop)
+DEFAUT             # reste en ARRET_URGENCE (E-Stop plus prioritaire)
+DEMARRER_MANUEL    # aucune reprise sans acquittement
+ACQUIT             # E-Stop relache puis Fn -> PRET
+DEMARRER_AUTONOME  # PRET -> AUTONOME
+DEFAUT             # AUTONOME -> DEFAUT (encodeur muet, E18)
+ESTOP              # DEFAUT -> ARRET_URGENCE
+ACQUIT             # -> PRET

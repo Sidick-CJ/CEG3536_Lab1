@@ -1,0 +1,408 @@
+{
+  "nom": "vehicule",
+  "description": "VERSION FAUTIVE CONSERVEE (contre-exemple, L5-B point 4). Erreur : en ARRET_EVENEMENT, un appui sur User (mode MANUEL) relance directement le moteur, sans acquittement par Fn. Le verificateur doit rejeter cette table. Correction dans automate.json : DEMARRER_MANUEL reste sans effet en ARRET_EVENEMENT.",
+  "auteurs": "Groupe 15 : S. Diomande, A. Ben Reguiga, C. Reebye",
+  "entrees": [
+    "ESTOP",
+    "DEFAUT",
+    "THERMIQUE",
+    "OBSTACLE",
+    "FEU",
+    "FIN",
+    "ACQUIT",
+    "ARRET_USER",
+    "DEMARRER_MANUEL",
+    "DEMARRER_AUTONOME",
+    "INIT_OK"
+  ],
+  "description_entrees": {
+    "ESTOP": "drapeau E-Stop consomme (EV_ESTOP), tous etats",
+    "DEFAUT": "module I2C muet, SW5 en AUTONOME, sens oppose > 500 ms ou encodeur muet > 1 s (E18) ; en INIT : ressource manquante (E22)",
+    "THERMIQUE": "temperature >= 50,0 C (E19)",
+    "OBSTACLE": "front PIR (deux modes) ou SW2 en AUTONOME (E6)",
+    "FEU": "SW1 en AUTONOME : feu rouge (E8)",
+    "FIN": "fin du dernier segment du trajet ou SW4 en AUTONOME (E16)",
+    "ACQUIT": "Fn (ou Touch En) ACCEPTE : cause disparue, E-Stop relache ou defaut disparu (garde evaluee dans fsm.c)",
+    "ARRET_USER": "bouton User en marche",
+    "DEMARRER_MANUEL": "bouton User en PRET, mode MANUEL",
+    "DEMARRER_AUTONOME": "bouton User en PRET, mode AUTONOME",
+    "INIT_OK": "verification des ressources conforme (cinq adresses I2C, capteur, ADC, aucun front)"
+  },
+  "sorties": [
+    "moteur",
+    "regulation",
+    "del_rouge",
+    "clignote",
+    "son_continu",
+    "del_r3",
+    "code"
+  ],
+  "description_sorties": {
+    "moteur": "1 = moteur autorise (STB = 1, commande de la rampe) ; 0 = CCR1 = 0 et STB = 0",
+    "regulation": "1 = consigne du trajet regulee (AUTONOME), DEL Y2",
+    "del_rouge": "1 = DEL rouge de la Nucleo (sinon verte ou bleue selon le sens)",
+    "clignote": "1 = DEL rouge et retroeclairage clignotants a 2 Hz",
+    "son_continu": "1 = avertisseur continu",
+    "del_r3": "1 = DEL R3 (defaut)",
+    "code": "message du LCD : 0 INIT, 1 ARRET, 2 MARCHE (manuel), 3 MARCHE (autonome), 4 cause d'arret, 5 URGENCE, 6 DEFAUT"
+  },
+  "initial": "INIT",
+  "etats": {
+    "INIT": {
+      "moteur": 0,
+      "regulation": 0,
+      "del_rouge": 1,
+      "clignote": 0,
+      "son_continu": 0,
+      "del_r3": 0,
+      "code": 0
+    },
+    "PRET": {
+      "moteur": 0,
+      "regulation": 0,
+      "del_rouge": 1,
+      "clignote": 0,
+      "son_continu": 0,
+      "del_r3": 0,
+      "code": 1
+    },
+    "MANUEL": {
+      "moteur": 1,
+      "regulation": 0,
+      "del_rouge": 0,
+      "clignote": 0,
+      "son_continu": 0,
+      "del_r3": 0,
+      "code": 2
+    },
+    "AUTONOME": {
+      "moteur": 1,
+      "regulation": 1,
+      "del_rouge": 0,
+      "clignote": 0,
+      "son_continu": 0,
+      "del_r3": 0,
+      "code": 3
+    },
+    "ARRET_EVENEMENT": {
+      "moteur": 0,
+      "regulation": 0,
+      "del_rouge": 1,
+      "clignote": 1,
+      "son_continu": 0,
+      "del_r3": 0,
+      "code": 4
+    },
+    "ARRET_URGENCE": {
+      "moteur": 0,
+      "regulation": 0,
+      "del_rouge": 1,
+      "clignote": 1,
+      "son_continu": 1,
+      "del_r3": 0,
+      "code": 5
+    },
+    "DEFAUT": {
+      "moteur": 0,
+      "regulation": 0,
+      "del_rouge": 1,
+      "clignote": 1,
+      "son_continu": 0,
+      "del_r3": 1,
+      "code": 6
+    }
+  },
+  "transitions": [
+    {
+      "de": "*",
+      "sur": "ESTOP",
+      "vers": "ARRET_URGENCE"
+    },
+    {
+      "de": "INIT",
+      "sur": "DEFAUT",
+      "vers": "DEFAUT"
+    },
+    {
+      "de": "INIT",
+      "sur": "INIT_OK",
+      "vers": "PRET"
+    },
+    {
+      "de": "INIT",
+      "sur": [
+        "THERMIQUE",
+        "OBSTACLE",
+        "FEU",
+        "FIN",
+        "ACQUIT",
+        "ARRET_USER",
+        "DEMARRER_MANUEL",
+        "DEMARRER_AUTONOME"
+      ],
+      "vers": "="
+    },
+    {
+      "de": "PRET",
+      "sur": "DEFAUT",
+      "vers": "DEFAUT"
+    },
+    {
+      "de": "PRET",
+      "sur": "DEMARRER_MANUEL",
+      "vers": "MANUEL"
+    },
+    {
+      "de": "PRET",
+      "sur": "DEMARRER_AUTONOME",
+      "vers": "AUTONOME"
+    },
+    {
+      "de": "PRET",
+      "sur": [
+        "THERMIQUE",
+        "OBSTACLE",
+        "FEU",
+        "FIN",
+        "ACQUIT",
+        "ARRET_USER",
+        "INIT_OK"
+      ],
+      "vers": "="
+    },
+    {
+      "de": "MANUEL",
+      "sur": "DEFAUT",
+      "vers": "DEFAUT"
+    },
+    {
+      "de": "MANUEL",
+      "sur": [
+        "THERMIQUE",
+        "OBSTACLE"
+      ],
+      "vers": "ARRET_EVENEMENT"
+    },
+    {
+      "de": "MANUEL",
+      "sur": "ARRET_USER",
+      "vers": "PRET"
+    },
+    {
+      "de": "MANUEL",
+      "sur": [
+        "FEU",
+        "FIN",
+        "ACQUIT",
+        "DEMARRER_MANUEL",
+        "DEMARRER_AUTONOME",
+        "INIT_OK"
+      ],
+      "vers": "="
+    },
+    {
+      "de": "AUTONOME",
+      "sur": "DEFAUT",
+      "vers": "DEFAUT"
+    },
+    {
+      "de": "AUTONOME",
+      "sur": [
+        "THERMIQUE",
+        "OBSTACLE",
+        "FEU"
+      ],
+      "vers": "ARRET_EVENEMENT"
+    },
+    {
+      "de": "AUTONOME",
+      "sur": [
+        "FIN",
+        "ARRET_USER"
+      ],
+      "vers": "PRET"
+    },
+    {
+      "de": "AUTONOME",
+      "sur": [
+        "ACQUIT",
+        "DEMARRER_MANUEL",
+        "DEMARRER_AUTONOME",
+        "INIT_OK"
+      ],
+      "vers": "="
+    },
+    {
+      "de": "ARRET_EVENEMENT",
+      "sur": "DEFAUT",
+      "vers": "DEFAUT"
+    },
+    {
+      "de": "ARRET_EVENEMENT",
+      "sur": "ACQUIT",
+      "vers": "PRET"
+    },
+    {
+      "de": "ARRET_EVENEMENT",
+      "sur": "DEMARRER_MANUEL",
+      "vers": "MANUEL"
+    },
+    {
+      "de": "ARRET_EVENEMENT",
+      "sur": [
+        "THERMIQUE",
+        "OBSTACLE",
+        "FEU",
+        "FIN",
+        "ARRET_USER",
+        "DEMARRER_AUTONOME",
+        "INIT_OK"
+      ],
+      "vers": "="
+    },
+    {
+      "de": "ARRET_URGENCE",
+      "sur": "ACQUIT",
+      "vers": "PRET"
+    },
+    {
+      "de": "ARRET_URGENCE",
+      "sur": [
+        "DEFAUT",
+        "THERMIQUE",
+        "OBSTACLE",
+        "FEU",
+        "FIN",
+        "ARRET_USER",
+        "DEMARRER_MANUEL",
+        "DEMARRER_AUTONOME",
+        "INIT_OK"
+      ],
+      "vers": "="
+    },
+    {
+      "de": "DEFAUT",
+      "sur": "ACQUIT",
+      "vers": "PRET"
+    },
+    {
+      "de": "DEFAUT",
+      "sur": [
+        "DEFAUT",
+        "THERMIQUE",
+        "OBSTACLE",
+        "FEU",
+        "FIN",
+        "ARRET_USER",
+        "DEMARRER_MANUEL",
+        "DEMARRER_AUTONOME",
+        "INIT_OK"
+      ],
+      "vers": "="
+    }
+  ],
+  "invariants": [
+    {
+      "nom": "I1 (impose) moteur non autorise dans les etats d'arret et de defaut",
+      "type": "sortie",
+      "etats": [
+        "INIT",
+        "PRET",
+        "ARRET_EVENEMENT",
+        "ARRET_URGENCE",
+        "DEFAUT"
+      ],
+      "sortie": "moteur",
+      "valeur": 0
+    },
+    {
+      "nom": "I2 (impose) aucune reprise sans passer par PRET apres acquittement",
+      "type": "interdit",
+      "de": [
+        "INIT",
+        "ARRET_EVENEMENT",
+        "ARRET_URGENCE",
+        "DEFAUT"
+      ],
+      "vers": [
+        "MANUEL",
+        "AUTONOME"
+      ]
+    },
+    {
+      "nom": "I3 (impose) E-Stop mene a ARRET_URGENCE depuis tous les etats",
+      "type": "toujours",
+      "sur": "ESTOP",
+      "vers": "ARRET_URGENCE"
+    },
+    {
+      "nom": "I4 (impose) changement de sens et de mode seulement par PRET : MANUEL -/-> AUTONOME",
+      "type": "interdit",
+      "de": [
+        "MANUEL"
+      ],
+      "vers": [
+        "AUTONOME"
+      ]
+    },
+    {
+      "nom": "I5 (impose) changement de sens et de mode seulement par PRET : AUTONOME -/-> MANUEL",
+      "type": "interdit",
+      "de": [
+        "AUTONOME"
+      ],
+      "vers": [
+        "MANUEL"
+      ]
+    },
+    {
+      "nom": "I6 (equipe) un defaut mene toujours a DEFAUT, sauf en ARRET_URGENCE (plus prioritaire)",
+      "type": "toujours",
+      "sur": "DEFAUT",
+      "vers": "DEFAUT",
+      "sauf": [
+        "ARRET_URGENCE"
+      ]
+    },
+    {
+      "nom": "I7 (equipe) un acquittement accepte ramene toujours a PRET depuis un arret ou un defaut",
+      "type": "toujours",
+      "sur": "ACQUIT",
+      "vers": "PRET",
+      "de": [
+        "ARRET_EVENEMENT",
+        "ARRET_URGENCE",
+        "DEFAUT"
+      ]
+    },
+    {
+      "nom": "I8 (equipe) son continu implique moteur non autorise",
+      "type": "sortie",
+      "si": {
+        "son_continu": 1
+      },
+      "alors": {
+        "moteur": 0
+      }
+    },
+    {
+      "nom": "I9 (equipe) regulation seulement quand le moteur est autorise",
+      "type": "sortie",
+      "si": {
+        "regulation": 1
+      },
+      "alors": {
+        "moteur": 1
+      }
+    },
+    {
+      "nom": "I10 (equipe) aucun etat piege : PRET reste atteignable",
+      "type": "retour",
+      "vers": "PRET"
+    },
+    {
+      "nom": "I11 (equipe) tous les etats sont accessibles depuis INIT",
+      "type": "accessible"
+    }
+  ]
+}
