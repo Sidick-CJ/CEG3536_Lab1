@@ -14,7 +14,8 @@ void fsm_init(void);                             /* ARRÊT, sorties sûres (E1) 
 void fsm_traiter(const evq_event_t *e);          /* une transition par événement */
 void fsm_sorties(void);                          /* chaque tick : rampe, DEL, buzzer */
 const etat_vehicule_t *fsm_etat(void);
-void fsm_pir(uint32_t niveau);                    /* niveau de PB9, chaque tick (E6) */
+void fsm_pir(uint32_t niveau);
+void fsm_init_resultat(uint32_t code);           /* E22 : INIT -> PRET ou DEFAUT */                    /* niveau de PB9, chaque tick (E6) */
 extern volatile uint32_t touches_refusees;        /* E4                          */           /* état exposé (télémétrie)    */
 
 #endif /* FSM_H */

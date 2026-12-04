@@ -12,12 +12,14 @@
 #include "fsm.h"
 #include "lcd.h"
 #include "tableau.h"
+#include "projet.h"
 
 #define RVB_FORT    0xFFu
 #define RVB_ETEINT  0x00u
 
 static uint32_t     page;           /* PAGE_CONDUITE ou PAGE_CAPTEURS          */
 static uint32_t     verrou_actif, verrou_debut;
+static uint32_t     file_actif, file_debut;     /* « FILE » (E14)          */
 static env_mesure_t mesure;
 static uint8_t      image_del;
 
@@ -26,6 +28,7 @@ void tableau_init(void)
 {
     page = PAGE_CONDUITE;
     verrou_actif = 0u;
+    file_actif = 0u;
     mesure.valide = 0u;
     mesure.ta_c10 = 0;
     image_del = 0u;
@@ -34,7 +37,9 @@ void tableau_init(void)
 /* [FOURNI] */
 void tableau_page_basculer(void)
 {
-    page = (page == PAGE_CONDUITE) ? PAGE_CAPTEURS : PAGE_CONDUITE;
+    /* conduite -> capteurs -> trajet (partie II) -> conduite */
+    page = (page == PAGE_CONDUITE) ? PAGE_CAPTEURS
+         : (page == PAGE_CAPTEURS) ? PAGE_TRAJET : PAGE_CONDUITE;
 }
 
 /* [FOURNI] */
@@ -42,6 +47,12 @@ void tableau_verrou(void)
 {
     verrou_actif = 1u;
     verrou_debut = ticks_ms;
+}
+
+void tableau_file(void)
+{
+    file_actif = 1u;
+    file_debut = ticks_ms;
 }
 
 /* [FOURNI] */
@@ -68,17 +79,30 @@ void tableau_step(void)
 
     /* [FOURNI] texte : formaté à chaque tick, mais lcd ne réécrit que les
      * caractères qui changent                                                 */
-    tableau_formater(v, &mesure, verrou_actif ? PAGE_VERROU : page, l1, l2);
+    if (file_actif && (ticks_ms - file_debut) >= FILE_MESSAGE_MS) {
+        file_actif = 0u;
+    }
+    tableau_formater(v, &mesure,
+                     file_actif ? PAGE_FILE : verrou_actif ? PAGE_VERROU : page, l1, l2);
     lcd_ligne(0u, l1);
     lcd_ligne(1u, l2);
 
     /* [FOURNI] DEL */
     image_del = tableau_del(v);
+    /* arrêt thermique (E19) : DEL R3 clignotante à 2 Hz */
+    if (v->drapeaux & DRAPEAU_THERMIQUE) {
+        if ((ticks_ms / CLIGNOTEMENT_DEMI_MS) & 1u) {
+            image_del |= DEL_R3;
+        } else {
+            image_del &= (uint8_t)~DEL_R3;
+        }
+    }
 
     /* rétroéclairage (E3) : couleur de la DEL active de la Nucleo ; rouge
      * clignotant à 2 Hz (demi-période CLIGNOTEMENT_DEMI_MS = 250 ms) en
      * ARRÊT_URGENCE et en ARRÊT_ÉVÉNEMENT                                     */
-    if (v->etat == ETAT_ARRET_URGENCE || v->etat == ETAT_ARRET_EVENEMENT) {
+    if (v->etat == ETAT_ARRET_URGENCE || v->etat == ETAT_ARRET_EVENEMENT
+        || v->etat == ETAT_DEFAUT) {
         uint32_t allume = ((ticks_ms / CLIGNOTEMENT_DEMI_MS) & 1u) == 0u;
         lcd_couleur(allume ? RVB_FORT : RVB_ETEINT, RVB_ETEINT, RVB_ETEINT);
     } else if (v->etat == ETAT_MARCHE_AVANT) {

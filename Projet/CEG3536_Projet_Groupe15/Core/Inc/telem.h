@@ -23,7 +23,10 @@ void telem_entete(void);                /* ligne H,... (E1)                     
  * et la somme de contrôle *HH                                               */
 void telem_trame(const etat_vehicule_t *v, int32_t temp_c_x10,
                  uint32_t nb_evenements, uint32_t debordements,
-                 const env_mesure_t *m, uint32_t i2c_err, uint32_t perdus);
+                 const env_mesure_t *m, uint32_t i2c_err, uint32_t perdus,
+                 uint32_t evq_max_occ, uint32_t crit_max);
+/* partie II (E21) : puis mode_essai, segment, dist_x10, consigne_rpm,
+ * code_defaut, evq_max, crit_max_cycles, avant la somme de contrôle        */
 uint32_t telem_pertes(void);
 
 /* partie I (E10) : somme de contrôle « *HH\r\n » et ligne de balayage */

@@ -11,6 +11,7 @@
  * ------------------------------------------------------------------------- */
 #include "tableau.h"
 #include "tableau_test.h"
+#include "projet.h"
 
 uint32_t tableau_test_resultats[TABLEAU_TEST_N_CAS];
 
@@ -49,6 +50,7 @@ static etat_vehicule_t vehicule(uint32_t mode, uint32_t etat, uint32_t cause,
     v.cause = cause;
     v.plafond_pct = plafond;
     v.drapeaux = 0u;
+    v.consigne_rpm = v.segment = v.dist_x10 = v.code_defaut = v.mode_essai = 0u;
     return v;
 }
 
@@ -99,5 +101,33 @@ uint32_t tableau_autotest(void)
         echecs += cas_ok(5u, ok && tableau_del(&v) == (DEL_Y1 | DEL_Y2 | DEL_Y3 | DEL_R4));
     }
 
+    /* ---- cas ajoutés par le Groupe 15 (parties I et II) ---------------- */
+    /* 7. MARCHE_ARRIÈRE */
+    v = vehicule(MODE_MANUEL, ETAT_MARCHE_ARRIERE, CAUSE_AUCUNE, 100u, 0u, 100u);
+    tableau_formater(&v, &m, PAGE_CONDUITE, l1, l2);
+    echecs += cas_ok(6u, egal(l1, "MAN AR MARCHE   ") && egal(l2, "C100% V   0.0 PX"));
+    /* 8. DÉFAUT avec son code, en mode essai (astérisque) */
+    v = vehicule(MODE_AUTONOME, ETAT_DEFAUT, CAUSE_AUCUNE, 0u, 0u, 100u);
+    v.drapeaux = DRAPEAU_ESSAI;
+    v.code_defaut = DEFAUT_ENCODEUR;
+    tableau_formater(&v, &m, PAGE_CONDUITE, l1, l2);
+    echecs += cas_ok(7u, egal(l1, "AUT*-- DEFAUT 4 "));
+    /* 9. page de trajet : segment 2, 12,5 tours, consigne 250, 245,3 tr/min */
+    v = vehicule(MODE_AUTONOME, ETAT_MARCHE_AVANT, CAUSE_AUCUNE, 73u, 16075981u, 100u);
+    v.segment = 2u; v.dist_x10 = 125u; v.consigne_rpm = 250u;
+    tableau_formater(&v, &m, PAGE_TRAJET, l1, l2);
+    echecs += cas_ok(8u, egal(l1, "S2/4 D 012.5/105") && egal(l2, "R250 V245.3 -01%"));
+    /* 10. VERROU, FIN, THERMIQUE */
+    {
+        int ok;
+        v = vehicule(MODE_MANUEL, ETAT_ARRET, CAUSE_FIN, 0u, 0u, 100u);
+        tableau_formater(&v, &m, PAGE_CONDUITE, l1, l2);
+        ok = egal(l1, "MAN -- FIN      ");
+        tableau_formater(&v, &m, PAGE_VERROU, l1, l2);
+        ok = ok && egal(l1, "VERROU          ");
+        v = vehicule(MODE_AUTONOME, ETAT_ARRET_EVENEMENT, CAUSE_THERMIQUE, 0u, 0u, 100u);
+        tableau_formater(&v, &m, PAGE_CONDUITE, l1, l2);
+        echecs += cas_ok(9u, ok && egal(l1, "AUT -- THERMIQUE"));
+    }
     return echecs;
 }

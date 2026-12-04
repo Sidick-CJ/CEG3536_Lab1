@@ -29,6 +29,12 @@
 #include "touchpad.h"
 #include "spi.h"
 #include "env.h"
+#include "projet.h"
+#include "crit_test.h"
+#include "surv.h"
+#include "essai.h"
+#include "trajet.h"
+#include "automate_gen.h"
 
 /* tampon DMA : ADC_N_MOY échantillons par voie, entrelacés IN1, IN2, ... */
 static volatile uint16_t tampon_adc[ADC_N_VOIES * ADC_N_MOY];
@@ -67,6 +73,37 @@ static uint32_t tp_echecs;              /* lectures en échec consécutives     
 static uint32_t tp_brut;                /* commande « k » : affiche K,<bits>   */
 static env_mesure_t env_m;              /* dernière mesure (tableau, télémétrie) */
 static uint32_t muet_signale;           /* adresse déjà signalée muette (E12)  */
+
+/* ---- partie II ---------------------------------------------------------- */
+static uint32_t init_fait;              /* vérification des ressources faite  */
+static uint32_t init_fronts;            /* fronts vus pendant INIT (E22)      */
+static uint32_t init_motif;             /* bits : 1 I2C, 2 capteur, 4 ADC, 8 encodeur */
+static uint32_t surv_code_prec, surv_therm_prec;
+static uint32_t debord_prec;            /* « FILE » à chaque nouveau débordement */
+static uint32_t nb_adresses;            /* résultat du balayage                */
+
+/* E22 : cinq adresses I2C, identifiant du capteur, tensions de l'ADC
+ * plausibles, aucun front d'encodeur ; motif renvoyé par bits             */
+static uint32_t verifier_ressources(void)
+{
+    static const uint8_t attendues[5] = { I2C_ADR_RVB, I2C_ADR_DEL, I2C_ADR_COMMUT,
+                                          I2C_ADR_LCD, I2C_ADR_TOUCHPAD };
+    uint32_t motif = 0u;
+    for (uint32_t k = 0u; k < 5u; k++) {
+        uint32_t vu = 0u;
+        for (uint32_t i = 0u; i < nb_adresses; i++) {
+            if (i2c_adresses[i] == attendues[k]) vu = 1u;
+        }
+        if (!vu) motif |= 1u;
+    }
+    if (nb_adresses != 5u)                         motif |= 1u;
+    if (env_identifiant() != 0x61u)        motif |= 2u;
+    int32_t tc = acq_valeur(&acq_temp);             /* 0,1 °C                 */
+    uint32_t pot = acq_mv(&acq_pot);
+    if (tc < 0 || tc > 600 || pot > ADC_VREF_MV)    motif |= 4u;
+    if (init_fronts != 0u)                          motif |= 8u;
+    return motif;
+}
 
 /* E12 : un module est muet après I2C_ERREURS_DEFAUT échecs consécutifs ;
  * EV_DEFAUT porte son adresse, puis 0x80 | adresse quand il répond de nouveau */
@@ -171,6 +208,12 @@ int main(void)
     /* couche C */
     dwt_init();
     evq_init();
+    crit_rafale_init();                        /* EXTI15 : rafale « e » (E14)        */
+    essai_init();                              /* mode essai inactif (E20)           */
+    surv_code_prec = DEFAUT_AUCUN;
+    surv_therm_prec = SURV_THERM_NORMAL;
+    debord_prec = 0u;
+    init_fait = init_fronts = init_motif = 0u;
     adc_dma_init(tampon_adc, ADC_N_MOY);
     /* potentiomètre : % = mv x 100 / 3300 ; version 2 : zone morte 3 %, hystérésis 2 */
     acq_init(&acq_pot, &tampon_adc[0], ADC_N_VOIES, ADC_N_MOY, 100, (int32_t)ADC_VREF_MV, 0);
@@ -185,7 +228,8 @@ int main(void)
     telem_entete();
     /* partie I : bus I2C et balayage (E1, T1) — avant la boucle principale */
     i2c_init();
-    telem_balayage(i2c_adresses, i2c_scan(i2c_adresses, 8u));
+    nb_adresses = i2c_scan(i2c_adresses, 8u);
+    telem_balayage(i2c_adresses, nb_adresses);
     ioexp_init(&x_del, I2C_ADR_DEL);
     ioexp_init(&x_commut, I2C_ADR_COMMUT);
     (void)ioexp_ecrire(&x_commut, 0xFFu);      /* broches des commutateurs en entrée */
@@ -237,10 +281,41 @@ int main(void)
             motor_stop_now();                           /* redondant avec l'ISR */
             evq_push(EV_ESTOP, 0u, t);
         }
-        if (++fenetre >= FENETRE_VITESSE_MS) {
+        if (++fenetre >= REGUL_PERIODE_MS) {          /* fenêtre de 100 ms */
             fenetre = 0u;
             uint32_t fronts = encoder_read(&sens_mesure);
-            evq_push(EV_VITESSE, fronts, t);
+            evq_push(EV_VITESSE, fronts, t);        /* mesure RÉELLE : trajet, régulateur */
+            if (!init_fait) {
+                init_fronts += fronts;              /* E22 : aucun front en INIT */
+            }
+            /* surveillances (E18, E19) : valeurs éventuellement injectées */
+            surv_step(fsm_etat(), essai_sens(sens_mesure), essai_fronts(fronts),
+                      essai_temp_c10(acq_valeur(&acq_temp)), REGUL_PERIODE_MS);
+            if (surv_code() != surv_code_prec) {
+                surv_code_prec = surv_code();
+                if (surv_code_prec != DEFAUT_AUCUN) {
+                    evq_push(EV_DEFAUT, EV_DEFAUT_CODE_BASE + surv_code_prec, t);
+                }
+            }
+            if (surv_thermique() != surv_therm_prec) {
+                surv_therm_prec = surv_thermique();
+                evq_push(EV_THERMIQUE, surv_therm_prec, t);
+            }
+        }
+        /* E22 : vérification des ressources une fois l'ADC stabilisé */
+        if (!init_fait && t >= 500u) {
+            init_fait = 1u;
+            init_motif = verifier_ressources();
+            reponse_u32("J,init_motif=", init_motif);   /* 0 = conforme */
+            fsm_init_resultat(init_motif ? DEFAUT_INIT : DEFAUT_AUCUN);
+        }
+        /* débordement de la file : « FILE » pendant 1 s (E14) */
+        {
+            uint32_t d = evq_debordements();
+            if (d != debord_prec) {
+                debord_prec = d;
+                tableau_file();
+            }
         }
         int32_t c = acq_valeur(&acq_pot);
         if (c != derniere_consigne) {
@@ -304,10 +379,34 @@ int main(void)
         } else if (rx == 'l') {
             chenillard ^= 1u;                                     /* T2 */
             reponse_u32("L,chenillard=", chenillard);
-        } else if (rx == 'n') {
+        } else if (rx == 'm' || ((rx == '1' || rx == '2' || rx == '3' || rx == 'h'
+                                   || rx == 's' || rx == 'n') && essai_actif())) {
+            /* mode essai et injections (E20) : acceptées en mode essai seulement */
+            if (essai_commande((char)rx)) {
+                evq_push(EV_ESSAI, (uint32_t)rx, t);
+                reponse_u32("M,essai=", essai_actif() ? 1u : 0u);
+            }
+        } else if (rx == 'n') {                                   /* hors mode essai */
             reponse_u32("N,ecritures_del=", x_del.ecritures);     /* T2 */
             reponse_u32("N,transactions_i2c=", i2c_transactions());
             reponse_u32("N,erreurs_i2c=", i2c_erreurs());
+            reponse_u32("N,touches_refusees=", touches_refusees);  /* T4 */
+        } else if (rx == 'e') {
+            crit_rafale(ESSAI_RAFALE_N);                          /* E14, T11 */
+            telem_put("R,rafale 40\r\n");
+        } else if (rx == 'r') {
+            if (etat == ETAT_ARRET) {                             /* à l'arrêt seulement */
+                trajet_reset();
+                telem_put("R,trajet 0\r\n");
+            } else {
+                telem_put("R,refuse (ARRET requis)\r\n");
+            }
+        } else if (rx == 'c') {
+            reponse_u32("C,echecs=", crit_autotest());            /* E13, T11 */
+            reponse_u32("C,crit_max_cycles=", crit_max_cycles);
+        } else if (rx == 'g') {
+            reponse_u32("G,echecs=", automate_autotest());        /* E15, T12 */
+            reponse_u32("G,somme=", AUTO_SOMME);
         } else if (rx == 'a') {
             reponse_u32("A,pot_brut=", acq_brut(&acq_pot));
             reponse_u32("A,pot_mv=", acq_mv(&acq_pot));
@@ -362,7 +461,9 @@ int main(void)
 
         env_step();                             /* SPI : hors du budget du bus I2C */
         if (env_mesure(&env_m)) {
-            evq_push(EV_ENV, env_m.h_x10, t);   /* humidité : limitation (E7) */
+            evq_push(EV_ENV, essai_hum_x10(env_m.h_x10), t);   /* E7, E20 */
+        } else if (essai_actif() && (t % 1000u) == 0u) {
+            evq_push(EV_ENV, essai_hum_x10(env_m.h_x10), t);   /* injection « h » */
         }
         surveiller_modules(t);
         tableau_env(&env_m);
@@ -384,7 +485,8 @@ int main(void)
             if (e.type == EV_TELEM) {
                 env_m.ta_c10 = acq_valeur(&acq_temp);
                 telem_trame(fsm_etat(), acq_valeur(&acq_temp), evq_total(), evq_debordements(),
-                            &env_m, i2c_erreurs(), ticks_perdus);
+                            &env_m, i2c_erreurs(), ticks_perdus,
+                            evq_max(), crit_max_cycles);
             } else {
                 fsm_traiter(&e);
             }

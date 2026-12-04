@@ -11,6 +11,7 @@
  * fichiers restent en -O0 pour le débogage (Groupe 15, 27 nov.).            */
 #pragma GCC optimize ("O2")
 #include "tableau.h"
+#include "projet.h"
 
 /* [FOURNI] remplit une ligne de 16 espaces, terminée par '\0' */
 static void ligne_vide(char l[17])
@@ -80,11 +81,14 @@ static const char *texte_etat(const etat_vehicule_t *v)
     case ETAT_MARCHE_AVANT:
     case ETAT_MARCHE_ARRIERE: return "MARCHE";
     case ETAT_ARRET_URGENCE:  return "URGENCE";
+    case ETAT_INIT:           return "INIT";            /* partie II (E22)     */
+    case ETAT_DEFAUT:         return "DEFAUT";          /* partie II (E18)     */
     case ETAT_ARRET_EVENEMENT:
         switch (v->cause) {
         case CAUSE_OBSTACLE:  return "OBSTACLE";
         case CAUSE_FEU:       return "FEU ROUGE";
         case CAUSE_DEFAUT:    return "DEFAUT";
+        case CAUSE_THERMIQUE: return "THERMIQUE";
         default:              return "ARRET";
         }
     default:                  return "?";
@@ -94,9 +98,15 @@ static const char *texte_etat(const etat_vehicule_t *v)
 static void ligne_conduite_1(const etat_vehicule_t *v, char l1[17])
 {
     uint32_t col = placer(l1, 0u, (v->mode == MODE_AUTONOME) ? "AUT" : "MAN");
+    if (v->drapeaux & DRAPEAU_ESSAI) {
+        l1[col] = '*';                          /* mode essai : « AUT*AV » (E20) */
+    }
     col = placer(l1, col + 1u, (v->etat == ETAT_MARCHE_AVANT) ? "AV"
                              : (v->etat == ETAT_MARCHE_ARRIERE) ? "AR" : "--");
-    (void)placer(l1, col + 1u, texte_etat(v));
+    col = placer(l1, col + 1u, texte_etat(v));
+    if (v->etat == ETAT_DEFAUT && v->code_defaut != 0u && col + 1u < 16u) {
+        l1[col + 1u] = (char)('0' + v->code_defaut % 10u);   /* motif (E22) */
+    }
 }
 
 static void ligne_conduite_2(const etat_vehicule_t *v, char l2[17])
@@ -115,6 +125,43 @@ static void ligne_conduite_2(const etat_vehicule_t *v, char l2[17])
     l2[col++] = 'P';
     l2[col] = (v->plafond_pct >= 100u) ? 'X'
             : (char)('0' + (v->plafond_pct / 10u) % 10u);
+}
+
+/* PAGE_TRAJET (E16) : "S2/4 D 012.5/105" et "R250 V245.3 +02%" ;
+ * hors du mode AUTONOME : tirets à la place de la consigne et de l'erreur  */
+static void ligne_trajet(const etat_vehicule_t *v, char l1[17], char l2[17])
+{
+    uint32_t d = v->dist_x10;
+    uint32_t rpm_x10 = (uint32_t)(((uint64_t)v->vitesse_rpm_q16 * 10u + 32768u) >> 16);
+    bool aut = (v->mode == MODE_AUTONOME);
+
+    l1[0] = 'S';
+    l1[1] = (char)('0' + (aut ? v->segment : 0u) % 10u);
+    l1[2] = '/';
+    l1[3] = (char)('0' + TRAJET_REF_N % 10u);
+    l1[5] = 'D';
+    (void)placer_n(l1, 7u, (d / 10u) % 1000u, 3u);
+    l1[10] = '.';
+    l1[11] = (char)('0' + d % 10u);
+    l1[12] = '/';
+    (void)placer_n(l1, 13u, TABLEAU_TRAJET_TOURS, 3u);
+
+    l2[0] = 'R';
+    l2[5] = 'V';
+    (void)placer_fixe1(l2, 6u, (int32_t)rpm_x10, 5u);
+    l2[15] = '%';
+    if (aut && v->consigne_rpm != 0u) {
+        int32_t c = (int32_t)v->consigne_rpm;
+        int32_t err = ((int32_t)rpm_x10 - c * 10) * 10 / c;   /* % (x10/10) */
+        if (err > 99)  err = 99;
+        if (err < -99) err = -99;
+        (void)placer_n(l2, 1u, v->consigne_rpm % 1000u, 3u);
+        l2[12] = (err < 0) ? '-' : '+';
+        (void)placer_n(l2, 13u, (uint32_t)(err < 0 ? -err : err), 2u);
+    } else {
+        (void)placer(l2, 1u, "---");
+        (void)placer(l2, 12u, "---");
+    }
 }
 
 void tableau_formater(const etat_vehicule_t *v, const env_mesure_t *m,
@@ -140,7 +187,13 @@ void tableau_formater(const etat_vehicule_t *v, const env_mesure_t *m,
         (void)placer_fixe1(l2, 12u, m->ta_c10, 4u);
         return;
     }
-    if (page == PAGE_VERROU) {
+    if (page == PAGE_TRAJET) {
+        ligne_trajet(v, l1, l2);
+        return;
+    }
+    if (page == PAGE_FILE) {                    /* débordement de la file (E14) */
+        (void)placer(l1, 0u, "FILE");
+    } else if (page == PAGE_VERROU) {
         (void)placer(l1, 0u, "VERROU");
     } else {
         ligne_conduite_1(v, l1);

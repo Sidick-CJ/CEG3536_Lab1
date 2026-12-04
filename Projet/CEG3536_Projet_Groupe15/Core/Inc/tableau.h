@@ -43,6 +43,10 @@
 #include "lab4.h"
 
 /* ---- tableau.c : sans matériel ----------------------------------------- */
+/* partie II : page de trajet (troisième page, PAGE_TRAJET de projet.h) et
+ * message « FILE » ; distance totale du trajet de référence affichée       */
+#define PAGE_FILE              4u
+#define TABLEAU_TRAJET_TOURS   105u     /* somme des segments de TRAJET_REF   */
 void tableau_formater(const etat_vehicule_t *v, const env_mesure_t *m,
                       uint32_t page, char l1[17], char l2[17]);
 
@@ -56,6 +60,7 @@ uint8_t tableau_del(const etat_vehicule_t *v);
 void    tableau_init(void);
 void    tableau_page_basculer(void);            /* SW8 : conduite <-> capteurs */
 void    tableau_verrou(void);                   /* touche refusée : « VERROU » */
+void    tableau_file(void);                     /* débordement : « FILE » (E14) */
 void    tableau_env(const env_mesure_t *m);     /* dernière mesure à afficher  */
 /* à appeler chaque tick, après fsm_sorties : met à jour le texte et la couleur
  * demandés à lcd, et l'image des DEL. Aucune transaction sur le bus.          */

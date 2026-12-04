@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------------------------
  * crit.s — sections critiques (CEG 3536, projet final, partie II, E13)
- *          SQUELETTE À COMPLÉTER
+ *          COMPLÉTÉ (Groupe 15)
  *
  * Routines exportées (AAPCS), prototypes dans projet.h :
  *     uint32_t crit_entrer(void);
@@ -27,8 +27,6 @@
  * (macros CRIT_CYCLES et CRIT_MESURER de projet.h, colonne crit_max_cycles).
  *
  * Banc d'essai : crit_autotest() dans crit_test.c (commande série c), cinq cas.
- * Tant que ce squelette n'est pas complété, crit_entrer ne masque rien : le
- * projet fonctionne comme à la partie I, sans protection, et le banc échoue.
  * ------------------------------------------------------------------------- */
     .syntax unified
     .cpu    cortex-m33
@@ -45,8 +43,8 @@
     .global crit_entrer
     .type   crit_entrer, %function
 crit_entrer:
-    /* À COMPLÉTER */
-    movs    r0, #0
+    mrs     r0, primask         /* 1. état AVANT la section (0 ou 1)         */
+    cpsid   i                   /* 2. puis masquage : l'ordre compte         */
     bx      lr
     .size   crit_entrer, .-crit_entrer
 
@@ -57,6 +55,6 @@ crit_entrer:
     .global crit_sortir
     .type   crit_sortir, %function
 crit_sortir:
-    /* À COMPLÉTER */
+    msr     primask, r0         /* état d'avant la section : imbricable      */
     bx      lr
     .size   crit_sortir, .-crit_sortir
